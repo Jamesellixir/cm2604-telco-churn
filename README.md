@@ -1,11 +1,11 @@
 # Telco customer churn
 
-CM2604 Machine Learning coursework, Part 01. The project will compare KNN,
+CM2604 Machine Learning coursework, Part 01. The project compares KNN,
 logistic regression and random forest for predicting customer churn.
 
-Release 5 adds the approved grid searches, compares default/tuned validation
-results and freezes a configuration before final test evaluation. Both notebooks
-contain executed results. The held-out test partition remains unevaluated.
+The pipeline explores the data, tunes each model with cross-validation, freezes
+the chosen settings and then evaluates once on the held-out test partition.
+Both notebooks contain executed results. The tuned random forest is selected.
 
 ## Setup
 
@@ -139,7 +139,7 @@ accuracy therefore comes with zero churn recall. This gives the later models a
 reference that accuracy alone would hide. The `most_frequent` strategy assigns
 churn probability zero, so its ROC-AUC is 0.5 and its average precision equals
 the validation churn fraction. These are training cross-validation results;
-the held-out test partition has not been evaluated.
+they do not use the held-out test partition.
 
 Tests check hand-calculated imputation and scaling, missing values, unknown
 categories, reproducible folds and aligned labels. Fold audits inspect the fitted
@@ -257,4 +257,4 @@ also remains unresolved. The separate closed-book test is outside this project.
 
 Run `python -m src.evaluate` using the Python environment above. This checks the frozen file hash, refits the six configurations and baseline on training data, then exports final_metrics.csv (train/test scores), final_errors.csv and selected_subgroup_errors.csv. ROC, precision-recall and confusion-matrix figures are under outputs/figures/. The synthetic prediction is outputs/prediction_example.json.
 
-See [error, subgroup, ethics and monitoring analysis](report/final-analysis.md). The selected random forest achieves test F1 0.6316, recall 0.7701 and ROC-AUC 0.8428. Its settings were not changed after test access. Earlier references to an unevaluated test partition describe the preceding development stages; final results are now available. The final assessment report remains future work.
+The selected random forest achieves test F1 0.6316, recall 0.7701 and ROC-AUC 0.8428. Its settings were not changed after test access. The error, ethics and monitoring analysis is in the submitted coursework report.
