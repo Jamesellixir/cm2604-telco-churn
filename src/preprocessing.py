@@ -1,4 +1,4 @@
-"""Unfitted preprocessing for the fixed 19 customer predictors."""
+"""Preprocessing pipeline for the 19 customer input columns."""
 
 import numpy as np
 import pandas as pd
@@ -11,7 +11,7 @@ from src.data import CATEGORIES, NUMERIC_COLUMNS
 
 
 def convert_numeric(values):
-    """Convert numeric text, mapping blanks to NaN without learning statistics."""
+    """Convert numeric text to numbers; blanks become NaN."""
     result = values.copy()
     for column in result.columns:
         text = result[column].astype("string").str.strip()
@@ -30,11 +30,7 @@ def convert_numeric(values):
 
 
 def convert_categories(values):
-    """Use strings for categories and NumPy NaN for missing or blank cells.
-
-    Preserve service categories and allow new labels at transform time. The
-    original source CSV still passes the stricter validation in data.py.
-    """
+    """Clean category text; blanks become NaN."""
     result = values.copy()
     for column in result.columns:
         text = result[column].astype("string").str.strip()
@@ -44,11 +40,7 @@ def convert_categories(values):
 
 
 def build_preprocessor(*, scaled=True):
-    """Construct an unfitted transformer; fit it inside each model pipeline.
-
-    KNN/logistic regression use scaled numeric values. Random forest and the
-    dummy baseline use the unscaled branch. Categorical indicators are unscaled.
-    """
+    """Impute and optionally scale numeric columns; impute and one-hot encode categories."""
     numeric_steps = [
         ("convert", FunctionTransformer(convert_numeric, feature_names_out="one-to-one")),
         ("impute", SimpleImputer(strategy="median", keep_empty_features=True)),

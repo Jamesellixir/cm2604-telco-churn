@@ -1,4 +1,4 @@
-"""Training-only cross-validation, baseline and default-model exports."""
+"""Cross-validation, default comparison and hyperparameter tuning on training data."""
 
 import argparse
 import hashlib
@@ -29,16 +29,12 @@ SCORING = {
 
 
 def fixed_folds():
-    """Use this same shuffled, stratified five-fold design for every model."""
+    """Stratified five-fold cross-validation used for every model."""
     return StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
 
 def evaluate_pipeline(pipeline, inputs, target):
-    """Evaluate an unfitted pipeline on training data; retain folds for audits.
-
-    Each fold clones and fits the entire pipeline. Never pass the held-out
-    test partition to this function. Indices and estimators remain in memory.
-    """
+    """Cross-validate a pipeline on the training data."""
     if not inputs.index.equals(target.index) or not inputs.index.is_unique:
         raise ValueError("Inputs and target must have matching unique row indices")
     if set(target.unique()) != {0, 1} or target.value_counts().min() < 5:
@@ -49,7 +45,7 @@ def evaluate_pipeline(pipeline, inputs, target):
 
 
 def summarise_cv(results):
-    """Return fold scores and mean/population-standard-deviation summaries."""
+    """Return per-fold scores and their mean and standard deviation."""
     folds = pd.DataFrame({
         "fold": np.arange(1, len(results["fit_time"]) + 1),
         "training_rows": [len(indices) for indices in results["indices"]["train"]],
@@ -65,14 +61,14 @@ def summarise_cv(results):
 
 
 def evaluate_defaults(inputs, target):
-    """Evaluate the baseline and three defaults with identical folds and metrics."""
+    """Cross-validate the baseline and the three default models."""
     models = {"baseline": build_baseline(), **build_default_models()}
     return {name: evaluate_pipeline(pipeline, inputs, target)
             for name, pipeline in models.items()}
 
 
 def export_default_comparison(results):
-    """Export only aggregate scores, times and the actual starting parameters."""
+    """Save the default comparison tables and model settings."""
     fold_tables, summary_tables = [], []
     for name, scores in results.items():
         folds, summary = summarise_cv(scores)
@@ -106,14 +102,14 @@ def export_default_comparison(results):
 
 
 def build_search(name):
-    """Search a complete pipeline, fitting preprocessing separately in each fold."""
+    """Grid search over one model's hyperparameters, refitting on F1."""
     return GridSearchCV(build_default_models()[name], fixed_search_grids()[name],
                         scoring=SCORING, refit="f1", cv=fixed_folds(),
                         n_jobs=1, error_score="raise", return_train_score=False)
 
 
 def search_result_table(search):
-    """Keep every candidate's parameters, fold scores, ranks and timing summaries."""
+    """Convert grid search results into a table."""
     raw = search.cv_results_
     columns = {key: value for key, value in raw.items()
                if key.startswith(("split", "mean_", "std_", "rank_"))}
@@ -124,7 +120,7 @@ def search_result_table(search):
 
 
 def choose_configuration(comparison):
-    """Select among the six required defaults/tuned models using mean churn F1."""
+    """Pick the configuration with the highest mean cross-validation F1."""
     rows = comparison[comparison.metric.eq("f1")]
     expected = {(name, setting) for name in build_default_models()
                 for setting in ["default", "tuned"]}
@@ -138,7 +134,7 @@ def choose_configuration(comparison):
 
 
 def freeze_configurations(comparison, best_parameters, training_index, path):
-    """Save six reconstructible settings and the selected one; refuse changed freezes."""
+    """Save the six model settings and the selected model to a JSON file."""
     chosen = choose_configuration(comparison)
     configurations = []
     for name, default in build_default_models().items():
@@ -171,14 +167,14 @@ def freeze_configurations(comparison, best_parameters, training_index, path):
     path = Path(path)
     if path.exists():
         if json.loads(path.read_text(encoding="utf-8")) != frozen:
-            raise ValueError("Frozen configuration differs; retain it and obtain approval before changing it")
+            raise ValueError("Saved frozen configuration differs from this run")
     else:
         path.write_text(json.dumps(frozen, indent=2) + "\n", encoding="utf-8")
     return frozen
 
 
 def run_tuning(inputs, target):
-    """Run the bounded grids on training data and freeze choices before test access."""
+    """Tune all three models and save the chosen settings before testing."""
     if not inputs.index.equals(target.index) or not inputs.index.is_unique:
         raise ValueError("Inputs and target must have matching unique row indices")
     if set(target.unique()) != {0, 1} or target.value_counts().min() < 5:
@@ -191,10 +187,10 @@ def run_tuning(inputs, target):
             or config["cv_seed"] != 42 or config["cv_folds"] != 5
             or config["test_fraction"] != 0.2 or config["split_seed"] != 42
             or config["scikit_learn_version"] != sklearn.__version__):
-        raise ValueError("Saved defaults do not match the approved training design")
+        raise ValueError("Saved default results do not match the current data or settings")
     for name, pipeline in build_default_models().items():
         if config["models"][name]["parameters"] != pipeline["model"].get_params(deep=False):
-            raise ValueError("Default model parameters changed; reproduce comparison before tuning")
+            raise ValueError("Default model parameters changed; rerun --defaults first")
     comparison = [defaults[defaults.model.ne("baseline")].assign(setting="default")]
     chosen_parameters, search_metadata = {}, {}
     for name in build_default_models():
@@ -235,7 +231,7 @@ def main():
     parser = argparse.ArgumentParser(description="Run training-only cross-validation")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--defaults", action="store_true", help="Compare baseline and all three default models")
-    group.add_argument("--tune", action="store_true", help="Run the approved grids and freeze validation choices")
+    group.add_argument("--tune", action="store_true", help="Tune the three models and save the chosen settings")
     args = parser.parse_args()
     inputs, held_out, target, held_out_target = split_data(load_data())
     del held_out, held_out_target

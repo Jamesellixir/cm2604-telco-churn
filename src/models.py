@@ -1,4 +1,4 @@
-"""Construct unfitted model pipelines for the coursework."""
+"""Model pipelines and hyperparameter grids."""
 
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
@@ -10,7 +10,7 @@ from src.preprocessing import build_preprocessor
 
 
 def build_baseline():
-    """Always predict the majority class learned from the current training fold."""
+    """Majority-class baseline that always predicts the most common label."""
     return Pipeline([
         ("preprocess", build_preprocessor(scaled=False)),
         ("model", DummyClassifier(strategy="most_frequent")),
@@ -18,7 +18,7 @@ def build_baseline():
 
 
 def build_default_models():
-    """Construct the three starting configurations fixed in the coursework plan."""
+    """KNN, logistic regression and random forest with default settings."""
     return {
         "knn": Pipeline([
             ("preprocess", build_preprocessor(scaled=True)),
@@ -38,7 +38,7 @@ def build_default_models():
 
 
 def fixed_search_grids():
-    """Return only the parameter choices approved in the saved coursework plan."""
+    """Hyperparameter values searched for each model."""
     return {
         "knn": {"model__n_neighbors": [5, 11, 21, 31],
                 "model__weights": ["uniform", "distance"], "model__p": [1, 2]},

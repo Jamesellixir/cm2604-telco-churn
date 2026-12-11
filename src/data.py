@@ -1,4 +1,4 @@
-"""Validate the source CSV and expose model inputs without customer identifiers."""
+"""Load, validate and split the Telco Customer Churn dataset."""
 
 import argparse
 from collections import Counter
@@ -37,10 +37,7 @@ EXPECTED_COLUMNS = {"customerID", "Churn", *NUMERIC_COLUMNS, *CATEGORIES}
 
 
 def validate_frame(frame):
-    """Validate a frame, returning a copy with numeric columns converted.
-
-    Blank TotalCharges becomes NaN. Imputation is deferred to model pipelines.
-    """
+    """Check columns and values, and convert numeric columns to numbers."""
     if frame.columns.duplicated().any() or set(frame.columns) != EXPECTED_COLUMNS:
         missing = sorted(EXPECTED_COLUMNS - set(frame.columns))
         extra = sorted(set(frame.columns) - EXPECTED_COLUMNS)
@@ -75,7 +72,7 @@ def validate_frame(frame):
 
 
 def load_data(path=DEFAULT_PATH, *, verify_checksum=True):
-    """Load the expected dataset. Disable checksum only for local test fixtures."""
+    """Read the CSV, check its checksum and validate it."""
     path = Path(path)
     try:
         raw = path.read_bytes()
@@ -97,18 +94,14 @@ def load_data(path=DEFAULT_PATH, *, verify_checksum=True):
 
 
 def separate_inputs_target(frame):
-    """Return the 19 predictors and binary target; retain row indices."""
+    """Return the 19 input columns and the churn target (Yes = 1)."""
     validated = validate_frame(frame)
     return (validated.drop(columns=["customerID", "Churn"]),
             validated["Churn"].map({"No": 0, "Yes": 1}).astype(int))
 
 
 def split_data(frame):
-    """Return X_train, X_test, y_train, y_test using the fixed coursework split.
-
-    Keep original CSV row order and indices for reproducibility. No preprocessing
-    is fitted here. The test partition is reserved for final model evaluation.
-    """
+    """Return X_train, X_test, y_train, y_test (stratified 80/20 split, seed 42)."""
     from sklearn.model_selection import train_test_split
 
     if not frame.index.is_unique:
@@ -124,7 +117,7 @@ def split_data(frame):
 
 
 def inspect_data(frame):
-    """Return structural counts only; detailed exploration belongs to training data."""
+    """Return basic dataset counts."""
     return {
         "rows": len(frame), "columns": len(frame.columns),
         "predictors": len(frame.columns) - 2,
